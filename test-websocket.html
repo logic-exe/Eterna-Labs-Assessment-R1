@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Execution Engine - WebSocket Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .messages {
+            margin-top: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            background: #f9f9f9;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-left: 4px solid #007bff;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+        .message:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: translateY(-2px);
+        }
+        .message.routing {
+            border-left-color: #ffc107;
+        }
+        .message.building {
+            border-left-color: #17a2b8;
+        }
+        .message.submitted {
+            border-left-color: #6f42c1;
+        }
+        .message.confirmed {
+            border-left-color: #28a745;
+        }
+        .message.failed {
+            border-left-color: #dc3545;
+        }
+        .message-header {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .status-badge.routing {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .status-badge.building {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .status-badge.submitted {
+            background: #e2d9f3;
+            color: #6f42c1;
+        }
+        .status-badge.confirmed {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-badge.failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .message-body {
+            color: #666;
+            font-size: 14px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            max-height: 200px;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .message.expanded .message-body {
+            max-height: 2000px;
+        }
+        .expandable-content {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            display: none;
+            border-left: 3px solid #007bff;
+        }
+        .message.expanded .expandable-content {
+            display: block;
+        }
+        .expandable-content h4 {
+            margin-top: 0;
+            color: #333;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .expandable-content .detail-section {
+            margin-bottom: 15px;
+        }
+        .expandable-content .detail-section:last-child {
+            margin-bottom: 0;
+        }
+        .expandable-content .detail-label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .expandable-content .detail-value {
+            color: #666;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        .dex-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+        .dex-card {
+            padding: 12px;
+            border-radius: 4px;
+            border: 2px solid #ddd;
+        }
+        .dex-card.selected {
+            border-color: #28a745;
+            background: #f0fff4;
+        }
+        .dex-card h5 {
+            margin: 0 0 8px 0;
+            color: #333;
+        }
+        .dex-card .dex-value {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: #666;
+        }
+        .steps-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+        }
+        .steps-list li {
+            padding: 5px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+        .steps-list li:before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            color: #007bff;
+        }
+        .timestamp {
+            color: #999;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        .expand-hint {
+            font-size: 11px;
+            color: #999;
+            font-style: italic;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Order Execution Engine</h1>
+        <p class="subtitle">WebSocket Status Monitor</p>
+        
+        <div class="input-group">
+            <label for="orderId">Order ID:</label>
+            <input type="text" id="orderId" placeholder="Paste orderId from Postman Execute Order response">
+        </div>
+        
+        <button id="connectBtn" onclick="connect()">Connect</button>
+        <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+        <button onclick="clearMessages()">Clear Messages</button>
+        
+        <div id="status" class="status disconnected">Disconnected</div>
+        
+        <div class="messages" id="messages">
+            <p style="color: #999; text-align: center; margin: 20px 0;">No messages yet. Connect to see status updates.</p>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        const orderIdInput = document.getElementById('orderId');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const statusDiv = document.getElementById('status');
+        const messagesDiv = document.getElementById('messages');
+
+        function connect() {
+            const orderId = orderIdInput.value.trim();
+            if (!orderId) {
+                alert('Please enter an Order ID');
+                return;
+            }
+
+            const wsUrl = `ws://localhost:3000/api/orders/${orderId}/stream`;
+            
+            try {
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    statusDiv.textContent = 'Connected';
+                    statusDiv.className = 'status connected';
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                    orderIdInput.disabled = true;
+                    addMessage('System', 'WebSocket connection established', 'info');
+                };
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    addMessage(`Status: ${data.status}`, data, data.status);
+                };
+                
+                ws.onerror = (error) => {
+                    addMessage('Error', 'WebSocket error occurred', 'error');
+                    console.error('WebSocket error:', error);
+                };
+                
+                ws.onclose = () => {
+                    statusDiv.textContent = 'Disconnected';
+                    statusDiv.className = 'status disconnected';
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    orderIdInput.disabled = false;
+                    addMessage('System', 'WebSocket connection closed', 'info');
+                };
+            } catch (error) {
+                alert('Error connecting: ' + error.message);
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function addMessage(title, data, status) {
+            if (messagesDiv.children.length === 1 && messagesDiv.children[0].tagName === 'P') {
+                messagesDiv.innerHTML = '';
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${status}`;
+            
+            const header = document.createElement('div');
+            header.className = 'message-header';
+            
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = title;
+            
+            const badge = document.createElement('span');
+            badge.className = `status-badge ${status}`;
+            badge.textContent = status;
+            
+            header.appendChild(titleSpan);
+            header.appendChild(badge);
+            
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'message-body';
+            
+            //basic json display
+            const basicInfo = {
+                orderId: data.orderId,
+                status: data.status,
+                timestamp: new Date(data.timestamp).toLocaleTimeString(),
+            };
+            if (data.data) {
+                if (data.data.dexUsed) basicInfo.dexUsed = data.data.dexUsed;
+                if (data.data.txHash) basicInfo.txHash = data.data.txHash;
+                if (data.data.executedPrice) basicInfo.executedPrice = data.data.executedPrice;
+            }
+            bodyDiv.textContent = JSON.stringify(basicInfo, null, 2);
+            
+            //expandable detailed content
+            const expandableDiv = document.createElement('div');
+            expandableDiv.className = 'expandable-content';
+            
+            //routing details
+            if (data.data && data.data.routingDetails) {
+                const routingSection = document.createElement('div');
+                routingSection.className = 'detail-section';
+                routingSection.innerHTML = '<h4>Routing Decision</h4>';
+                
+                const reason = document.createElement('div');
+                reason.className = 'detail-label';
+                reason.textContent = 'Decision:';
+                const reasonValue = document.createElement('div');
+                reasonValue.className = 'detail-value';
+                reasonValue.textContent = data.data.routingDetails.reason;
+                routingSection.appendChild(reason);
+                routingSection.appendChild(reasonValue);
+                
+                const comparison = document.createElement('div');
+                comparison.className = 'dex-comparison';
+                
+                //raydium card
+                const raydiumCard = document.createElement('div');
+                raydiumCard.className = `dex-card ${data.data.routingDetails.selected === 'raydium' ? 'selected' : ''}`;
+                raydiumCard.innerHTML = `
+                    <h5>Raydium ${data.data.routingDetails.selected === 'raydium' ? '✓ Selected' : ''}</h5>
+                    <div class="dex-value">Price: ${data.data.routingDetails.raydium.price}</div>
+                    <div class="dex-value">Fee: ${(data.data.routingDetails.raydium.fee * 100).toFixed(3)}%</div>
+                    <div class="dex-value">Output: ${data.data.routingDetails.raydium.estimatedOutput.toFixed(4)}</div>
+                    <div class="dex-value" style="font-size: 11px; margin-top: 5px; color: #999;">${data.data.routingDetails.raydium.calculation}</div>
+                `;
+                
+                //meteora card
+                const meteoraCard = document.createElement('div');
+                meteoraCard.className = `dex-card ${data.data.routingDetails.selected === 'meteora' ? 'selected' : ''}`;
+                meteoraCard.innerHTML = `
+                    <h5>Meteora ${data.data.routingDetails.selected === 'meteora' ? '✓ Selected' : ''}</h5>
+                    <div class="dex-value">Price: ${data.data.routingDetails.meteora.price}</div>
+                    <div class="dex-value">Fee: ${(data.data.routingDetails.meteora.fee * 100).toFixed(3)}%</div>
+                    <div class="dex-value">Output: ${data.data.routingDetails.meteora.estimatedOutput.toFixed(4)}</div>
+                    <div class="dex-value" style="font-size: 11px; margin-top: 5px; color: #999;">${data.data.routingDetails.meteora.calculation}</div>
+                `;
+                
+                comparison.appendChild(raydiumCard);
+                comparison.appendChild(meteoraCard);
+                routingSection.appendChild(comparison);
+                expandableDiv.appendChild(routingSection);
+            }
+            
+            //routing status details
+            if (data.data && data.data.message && data.status === 'routing') {
+                const routingInfo = document.createElement('div');
+                routingInfo.className = 'detail-section';
+                routingInfo.innerHTML = '<h4>Routing Process</h4>';
+                
+                const message = document.createElement('div');
+                message.className = 'detail-label';
+                message.textContent = 'Status:';
+                const messageValue = document.createElement('div');
+                messageValue.className = 'detail-value';
+                messageValue.textContent = data.data.message;
+                routingInfo.appendChild(message);
+                routingInfo.appendChild(messageValue);
+                
+                if (data.data.dexes) {
+                    const dexes = document.createElement('div');
+                    dexes.className = 'detail-label';
+                    dexes.textContent = 'Querying DEXes:';
+                    const dexesValue = document.createElement('div');
+                    dexesValue.className = 'detail-value';
+                    dexesValue.textContent = data.data.dexes.join(', ');
+                    routingInfo.appendChild(dexes);
+                    routingInfo.appendChild(dexesValue);
+                }
+                
+                if (data.data.criteria) {
+                    const criteria = document.createElement('div');
+                    criteria.className = 'detail-label';
+                    criteria.textContent = 'Selection Criteria:';
+                    const criteriaValue = document.createElement('div');
+                    criteriaValue.className = 'detail-value';
+                    criteriaValue.textContent = data.data.criteria;
+                    routingInfo.appendChild(criteria);
+                    routingInfo.appendChild(criteriaValue);
+                }
+                
+                expandableDiv.appendChild(routingInfo);
+            }
+            
+            //building details
+            if (data.data && data.data.steps && data.status === 'building') {
+                const buildingSection = document.createElement('div');
+                buildingSection.className = 'detail-section';
+                buildingSection.innerHTML = '<h4>Transaction Building Steps</h4>';
+                
+                if (data.data.message) {
+                    const message = document.createElement('div');
+                    message.className = 'detail-label';
+                    message.textContent = 'Current Step:';
+                    const messageValue = document.createElement('div');
+                    messageValue.className = 'detail-value';
+                    messageValue.textContent = data.data.message;
+                    buildingSection.appendChild(message);
+                    buildingSection.appendChild(messageValue);
+                }
+                
+                const stepsList = document.createElement('ul');
+                stepsList.className = 'steps-list';
+                data.data.steps.forEach(step => {
+                    const li = document.createElement('li');
+                    li.textContent = step;
+                    stepsList.appendChild(li);
+                });
+                buildingSection.appendChild(stepsList);
+                expandableDiv.appendChild(buildingSection);
+            }
+            
+            //submitted details
+            if (data.data && data.data.message && data.status === 'submitted') {
+                const submittedSection = document.createElement('div');
+                submittedSection.className = 'detail-section';
+                submittedSection.innerHTML = '<h4>Submission Details</h4>';
+                
+                const message = document.createElement('div');
+                message.className = 'detail-label';
+                message.textContent = 'Status:';
+                const messageValue = document.createElement('div');
+                messageValue.className = 'detail-value';
+                messageValue.textContent = data.data.message;
+                submittedSection.appendChild(message);
+                submittedSection.appendChild(messageValue);
+                
+                if (data.data.details) {
+                    const details = document.createElement('div');
+                    details.className = 'detail-label';
+                    details.textContent = 'Details:';
+                    const detailsValue = document.createElement('div');
+                    detailsValue.className = 'detail-value';
+                    detailsValue.textContent = data.data.details;
+                    submittedSection.appendChild(details);
+                    submittedSection.appendChild(detailsValue);
+                }
+                
+                expandableDiv.appendChild(submittedSection);
+            }
+            
+            const timestamp = document.createElement('div');
+            timestamp.className = 'timestamp';
+            timestamp.textContent = new Date(data.timestamp).toLocaleTimeString();
+            
+            const hint = document.createElement('div');
+            hint.className = 'expand-hint';
+            hint.textContent = 'Hover to expand and see detailed information';
+            
+            messageDiv.appendChild(header);
+            messageDiv.appendChild(bodyDiv);
+            messageDiv.appendChild(expandableDiv);
+            messageDiv.appendChild(timestamp);
+            if (expandableDiv.children.length > 0) {
+                messageDiv.appendChild(hint);
+            }
+            
+            //hover to expand
+            messageDiv.addEventListener('mouseenter', () => {
+                if (expandableDiv.children.length > 0) {
+                    messageDiv.classList.add('expanded');
+                }
+            });
+            
+            messageDiv.addEventListener('mouseleave', () => {
+                messageDiv.classList.remove('expanded');
+            });
+            
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function clearMessages() {
+            messagesDiv.innerHTML = '<p style="color: #999; text-align: center; margin: 20px 0;">No messages yet. Connect to see status updates.</p>';
+        }
+    </script>
+</body>
+</html>

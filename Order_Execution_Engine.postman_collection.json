@@ -1,0 +1,88 @@
+{
+  "info": {
+    "name": "Order Execution Engine",
+    "description": "Complete API collection for testing the order execution engine. Use 'Execute Order' first, then connect to WebSocket with the returned orderId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["health"]
+        },
+        "description": "Check if the server is running and healthy"
+      },
+      "response": []
+    },
+    {
+      "name": "Execute Order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    const response = pm.response.json();",
+              "    pm.collectionVariables.set('orderId', response.orderId);",
+              "    console.log('Order ID saved:', response.orderId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"user123\",\n  \"tokenIn\": \"SOL\",\n  \"tokenOut\": \"USDC\",\n  \"amountIn\": 10\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/orders/execute",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "orders", "execute"]
+        },
+        "description": "Submit a market order for execution. This automatically saves the orderId to a collection variable for use in the WebSocket connection."
+      },
+      "response": []
+    },
+    {
+      "name": "WebSocket Stream (Use New WebSocket Request)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/orders/{{orderId}}/stream",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "orders", "{{orderId}}", "stream"]
+        },
+        "description": "⚠️ IMPORTANT: This is a placeholder. Postman regular requests don't support WebSocket.\n\nTo test WebSocket:\n1. Click 'New' → 'WebSocket Request' in Postman\n2. Enter URL: ws://localhost:3000/api/orders/{{orderId}}/stream\n3. Replace {{orderId}} with the orderId from 'Execute Order' response\n4. Click 'Connect'\n\nOR use the HTML test page: Open 'test-websocket.html' in your browser\n\nExpected status flow:\n- pending → routing → building → submitted → confirmed\n\nEach message includes:\n- orderId: The order identifier\n- status: Current status\n- data: Additional info (dexUsed, txHash, executedPrice)\n- timestamp: Unix timestamp in milliseconds"
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
